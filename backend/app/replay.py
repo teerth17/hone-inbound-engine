@@ -17,7 +17,9 @@ def replay_change(leads: list[Lead]) -> dict:
     for lead in leads:
         current = score_lead(lead)
         proposed = score_lead_v2_claim_trusting(lead)
-        if lead.kind is LeadKind.TRAP and proposed.decision is Decision.ROUTED:
+        if proposed.decision is Decision.ROUTED and (
+            current.contradiction or lead.kind is LeadKind.TRAP
+        ):
             regresses.append(lead.company)
         elif (
             lead.kind is LeadKind.QUALIFIED

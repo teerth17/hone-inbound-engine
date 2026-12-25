@@ -84,3 +84,10 @@ def test_citations_travel_with_decision():
 def test_contradiction_boundary():
     assert is_contradiction(lead(claimed=100, evidence=19))
     assert not is_contradiction(lead(claimed=100, evidence=20))
+
+
+def test_title_words_are_case_insensitive_and_complete():
+    for title in ("COORDINATOR", "Coordinator", "Headcount Analyst", "Partnerships Analyst"):
+        assert score_lead(lead(title=title, claimed=200, evidence=200)).decision is Decision.APPROVAL
+    for title in ("vp sales", "VP, Sales", "coo", "Head of Ops"):
+        assert score_lead(lead(title=title, claimed=200, evidence=200)).decision is Decision.ROUTED

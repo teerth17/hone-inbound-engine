@@ -206,3 +206,58 @@ def test_atomic_rollback():
         submit()
     assert client.get("/api/health").json()["leads"] == 50
     assert "Fixture" not in client.get("/api/audit").text
+
+
+def test_review_id_bounds():
+    assert act(2**63, "approve").status_code == 422
+    assert act(0, "reject").status_code == 422
+
+
+@pytest.mark.parametrize("credential", ["", "Bearer invalid", "Basic invalid"])
+def test_auth_required_for_each_data_route(credential):
+    headers = {"Authorization": credential}
+    for path in ("leads", "audit", "bootstrap", "inbox", "trap", "permissions", "outcome", "replay"):
+        assert client.get("/api/" + path, headers=headers).status_code == 401
+    for path in ("webhook", "51/approve", "51/reject", "51/escalate", "51/retry"):
+        assert client.post("/api/leads/" + path, headers=headers, json=FORM).status_code == 401
+    assert client.get("/api/health").json()["leads"] == 50
+
+
+@pytest.mark.parametrize("action,allowed", [
+    ("approve", "ae"), ("reject", "ae"), ("escalate", "ae"), ("retry", "fde")
+])
+def test_action_permissions(action, allowed):
+    row = (submit(simulation="timeout") if action == "retry" else
+           submit(title="Ops Manager", claimed_employees=150, evidence_employees=140)).json()
+    for role in auth.keys() - {allowed}:
+        assert act(row["id"], action, role).status_code == 403
+    assert act(row["id"], action, allowed).status_code == 200
+
+
+@pytest.mark.parametrize("action,role", [("approve", "ae"), ("retry", "fde")])
+def test_parallel_delivery_and_audit(action, role):
+    from concurrent.futures import ThreadPoolExecutor
+    original = (submit(simulation="timeout") if action == "retry" else
+                submit(title="Ops Manager", claimed_employees=150, evidence_employees=140)).json()
+    with ThreadPoolExecutor(6) as pool:
+        codes = list(pool.map(lambda _: act(original["id"], action, role).status_code, range(8)))
+    assert sorted(codes) == [200] + [409] * 7
+    events = client.get("/api/audit").json()["events"]
+    assert [e["event"] for e in events[:3]] == (
+        ["crm.delivered", "crm.retry", "crm.timeout"] if action == "retry" else
+        ["crm.delivered", "review.approve", "lead.approval"])
+    assert sum(e["event"] == "crm.delivered" for e in events) == 1
+    saved = client.get("/api/leads").json()["leads"][0]
+    for field in ("score", "evidence", "breakdown", "decision", "reason"):
+        assert saved[field] == original[field]
+    outcome = client.get("/api/outcome").json()
+    assert outcome["qualified"] == 18 and outcome["total_leads"] == 50
+    assert outcome["runtime"]["delivered"] == 1
+
+
+def test_concurrent_key_conflict():
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(2) as pool:
+        results = list(pool.map(lambda name: submit(company=name), ["A", "B"]))
+    assert sorted(r.status_code for r in results) == [200, 409]
+    assert client.get("/api/outcome").json()["runtime"]["delivered"] == 1

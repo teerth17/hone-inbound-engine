@@ -7,10 +7,10 @@ from __future__ import annotations
 
 import os
 from contextlib import asynccontextmanager, closing
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi.staticfiles import StaticFiles
-from fastapi import Request, Header, FastAPI, Depends, HTTPException
+from fastapi import Path, Request, Header, FastAPI, Depends, HTTPException
 from .security import protect, authorize, tokens
 from .audit import log_event, recent_events
 from .db import connect, seed, insert_lead, snapshot, deliver, records
@@ -113,7 +113,8 @@ def webhook(request: Request, payload: LeadIn,
 
 
 @app.post("/api/leads/{pk}/{action}")
-def review(request: Request, pk: int, action: Literal["approve", "reject", "escalate", "retry"],
+def review(request: Request, pk: Annotated[int, Path(ge=1, le=2**63 - 1)],
+           action: Literal["approve", "reject", "escalate", "retry"],
            db=Depends(database)):
     authorize(request, {"retry": "retry_delivery", "reject": "deny_lead"}.get(action, "approve_lead"))
     with db:

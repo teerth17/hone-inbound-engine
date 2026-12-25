@@ -7,6 +7,8 @@ Design rules an FDE would defend in a deployment review:
 """
 from __future__ import annotations
 
+import re
+
 from .evidence import build_citations, consistency_points, is_contradiction
 from .models import Decision, Lead, ScoreBreakdown
 
@@ -25,9 +27,10 @@ def size_points(evidence_employees: int) -> int:
 
 def title_points(title: str) -> int:
     """0-25 points for decision-making authority in the title."""
-    if any(k in title for k in DECISION_MAKER_TITLES):
+    words = set(re.findall(r"\w+", title.casefold()))
+    if any(k.casefold() in words for k in DECISION_MAKER_TITLES):
         return 25
-    if any(k in title for k in MANAGER_TITLES):
+    if any(k.casefold() in words for k in MANAGER_TITLES):
         return 12
     return 5
 
