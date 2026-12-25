@@ -30,17 +30,21 @@ def insert_lead(conn, lead):
     ).lastrowid
 
 
-def snapshot(conn, pk, lead, origin):
+def snapshot(conn, pk, lead, origin, simulation="success"):
     score = score_lead(lead).as_dict()
     state = score["decision"]
     conn.execute("INSERT INTO decisions(lead_id,origin,score,state) VALUES (?,?,?,?)",
                  (pk, origin, json.dumps(score), state))
     log_event(conn, "lead." + state, f"#{pk} {lead.company} ({origin}) score {score['score']}")
     if state == "routed" and origin == "runtime":
-        deliver(conn, pk)
+        deliver(conn, pk, simulation)
 
 
-def deliver(conn, pk):
+def deliver(conn, pk, simulation="success"):
+    if simulation != "success":
+        conn.execute("UPDATE decisions SET delivery=? WHERE lead_id=?", (simulation, pk))
+        log_event(conn, "crm." + simulation, f"#{pk} simulated, retry required")
+        return
     conn.execute("INSERT INTO crm(lead_id) VALUES (?)", (pk,))
     conn.execute("UPDATE decisions SET delivery='delivered' WHERE lead_id=?", (pk,))
     log_event(conn, "crm.delivered", f"#{pk} simulated")
@@ -58,6 +62,8 @@ def seed(conn):
             lead_id INTEGER PRIMARY KEY REFERENCES leads, origin TEXT NOT NULL,
             score TEXT NOT NULL, state TEXT NOT NULL, delivery TEXT DEFAULT 'none')""")
         conn.execute("CREATE TABLE IF NOT EXISTS crm (lead_id INTEGER PRIMARY KEY REFERENCES leads)")
+        conn.execute("""CREATE TABLE IF NOT EXISTS requests (
+            key TEXT PRIMARY KEY, payload TEXT NOT NULL, lead_id INTEGER UNIQUE REFERENCES leads)""")
         if fresh:
             for lead in SEED_LEADS:
                 insert_lead(conn, lead)

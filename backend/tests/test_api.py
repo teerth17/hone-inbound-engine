@@ -10,7 +10,14 @@ import pytest
 def isolated(tmp_path, monkeypatch):
     global client
     monkeypatch.setenv("DB_PATH", str(tmp_path / "test.db"))
-    with TestClient(app) as client:
+    from secrets import token_hex
+    global auth
+    auth = {}
+    for role in ("engine", "ae", "fde"):
+        token = token_hex(16)
+        monkeypatch.setenv(role.upper() + "_TOKEN", token)
+        auth[role] = {"Authorization": "Bearer " + token}
+    with TestClient(app, headers={**auth["engine"], "Idempotency-Key": "test"}) as client:
         yield
 
 
@@ -80,7 +87,7 @@ def test_concurrent_webhooks_do_not_500():
     import concurrent.futures
 
     def post(i):
-        return client.post("/api/leads/webhook", json={
+        return client.post("/api/leads/webhook", headers={"Idempotency-Key": str(i)}, json={
             "company": f"Concurrent {i}", "title": "VP Ops",
             "claimed_employees": 300, "evidence_employees": 290,
             "email": "c@c.example",

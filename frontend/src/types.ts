@@ -58,6 +58,7 @@ export interface PermissionRow {
 }
 
 export interface Permissions {
+  role: string
   model: string
   matrix: PermissionRow[]
   data_boundary: string
@@ -91,4 +92,4 @@ export interface RecordRow extends LeadDecision {
   state: string
   delivery: string
 }
-export type Run = (path?: string, body?: object) => void
+export type Run = (path?: string, body?: object, key?: string, simulation?: string) => void

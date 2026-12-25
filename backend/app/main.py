@@ -8,7 +8,8 @@ from __future__ import annotations
 from contextlib import asynccontextmanager, closing
 from typing import Literal
 
-from fastapi import FastAPI, Depends, HTTPException
+from fastapi import Request, Header, FastAPI, Depends, HTTPException
+from .security import protect, authorize, tokens
 from .audit import log_event, recent_events
 from .db import connect, seed, insert_lead, snapshot, deliver, records
 from .models import LeadIn
@@ -22,12 +23,14 @@ from .seed_data import BOOTSTRAP_INGESTED, INBOX_CORRECTIONS, KNOWN_UNKNOWNS
 
 @asynccontextmanager
 async def lifespan(app):
+    app.state.tokens = tokens()
     with closing(connect()) as conn:
         seed(conn)
     yield
 
 
 app = FastAPI(lifespan=lifespan)
+app.middleware("http")(protect)
 
 
 def database():
@@ -87,23 +90,42 @@ def leads(db=Depends(database)):
 
 
 @app.post("/api/leads/webhook")
-def webhook(payload: LeadIn, db=Depends(database)):
+def webhook(request: Request, payload: LeadIn,
+            idempotency_key: str = Header(pattern=r"^[A-Za-z0-9_-]{1,100}$"),
+            simulation: Literal["success", "timeout", "failure"] = Header("success"),
+            db=Depends(database)):
+    authorize(request, "write_score")
+    canonical = payload.model_dump_json() + simulation
     with db:
         db.execute("BEGIN IMMEDIATE")
+        prior = db.execute("SELECT * FROM requests WHERE key=?", (idempotency_key,)).fetchone()
+        if prior:
+            if prior["payload"] != canonical:
+                raise HTTPException(409, "Key reused for different request")
+            return {"fictional": True, **records(db, prior["lead_id"])[0]}
         lead = payload.to_lead()
         pk = insert_lead(db, lead)
-        snapshot(db, pk, lead, "runtime")
+        snapshot(db, pk, lead, "runtime", simulation)
+        db.execute("INSERT INTO requests VALUES (?,?,?)", (idempotency_key, canonical, pk))
         return {"fictional": True, **records(db, pk)[0]}
 
 
 @app.post("/api/leads/{pk}/{action}")
-def review(pk: int, action: Literal["approve", "reject", "escalate"], db=Depends(database)):
+def review(request: Request, pk: int, action: Literal["approve", "reject", "escalate", "retry"],
+           db=Depends(database)):
+    authorize(request, {"retry": "retry_delivery", "reject": "deny_lead"}.get(action, "approve_lead"))
     with db:
         db.execute("BEGIN IMMEDIATE")
         rows = records(db, pk)
         if not rows or rows[0]["origin"] != "runtime":
             raise HTTPException(404, "Runtime lead required")
         row = rows[0]
+        if action == "retry":
+            if row["state"] != "routed" or row["delivery"] not in ("failure", "timeout"):
+                raise HTTPException(409, "No failed delivery")
+            log_event(db, "crm.retry", f"#{pk} FDE")
+            deliver(db, pk)
+            return records(db, pk)[0]
         state = row["state"]
         if state not in ("approval", "escalated") or (
             state == "escalated" and action == "escalate"
@@ -124,9 +146,10 @@ def trap():
 
 
 @app.get("/api/permissions")
-def permissions() -> dict:
+def permissions(request: Request) -> dict:
     return {
         "fictional": True,
+        "role": request.state.role,
         "model": "Least-privilege, simulated deployment scene — no VPC/enterprise security-review experience claimed.",
         "matrix": permission_matrix(),
         "data_boundary": DATA_BOUNDARY,

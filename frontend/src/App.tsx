@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { refresh } from './api'
 import type { EngineData } from './types'
 import BootstrapScreen from './components/BootstrapScreen'
@@ -24,18 +24,19 @@ export default function App() {
   const [data, setData] = useState<EngineData>()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  async function run(path?: string, body?: object) {
+  const [token, setToken] = useState('')
+  async function run(path?: string, body?: object, key?: string, simulation?: string) {
     setBusy(true)
     setError('')
     try {
-      setData(await refresh(path, body))
+      setData(await refresh(token, path, body, key, simulation))
     } catch (e) {
       setError(String(e) + ' | Refresh to verify saved state.')
     } finally {
       setBusy(false)
     }
   }
-  useEffect(() => { run() }, [])
+
   const rows = data?.leads.leads.filter(r => r.origin === 'runtime') ?? []
 
   return (
@@ -47,7 +48,10 @@ export default function App() {
         </div>
         <span className="badge">FICTIONAL DATA</span>
       </header>
-      <button onClick={() => run()} disabled={busy}>Refresh</button>
+      <label>Local demo token <input type="password" disabled={busy} value={token}
+        onChange={e => { setToken(e.target.value); setData(undefined) }} /></label>
+      {data?.permissions.role}
+      <button onClick={() => run()} disabled={busy}>Connect / Refresh</button>
       {error && <p role="alert">{error}</p>}
       <nav>
         {SCREENS.map((s, idx) => (

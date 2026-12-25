@@ -6,6 +6,9 @@ that?" must always have a logged answer. SQLite is enough for the proof.
 from __future__ import annotations
 
 import sqlite3
+from contextvars import ContextVar
+
+trace = ContextVar("trace", default="startup")
 from datetime import datetime, timezone
 
 
@@ -19,7 +22,7 @@ def init_audit(conn: sqlite3.Connection) -> None:
 def log_event(conn: sqlite3.Connection, event: str, detail: str) -> None:
     conn.execute(
         "INSERT INTO audit(ts, event, detail) VALUES (?, ?, ?)",
-        (datetime.now(timezone.utc).isoformat(timespec="seconds"), event, detail),
+        (datetime.now(timezone.utc).isoformat(timespec="seconds"), event, f"{detail} [{trace.get()}]"),
     )
 
 

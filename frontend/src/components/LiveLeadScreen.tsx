@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type { RecordRow, Run } from '../types'
 import EvidenceList from './EvidenceList'
 
@@ -17,13 +18,22 @@ export function RecordCard({ row, children }: { row: RecordRow, children?: React
 }
 
 export default function LiveLeadScreen({ rows, run }: { rows: RecordRow[], run: Run }) {
+  const [key, setKey] = useState(() => crypto.randomUUID())
+  const [simulation, setSimulation] = useState('success')
   return <section>
     <h2>Live lead webhook</h2>
     <p>Submit a fictional form with simulated enrichment. Review saved results below.</p>
+    <p>Engine event {key} <button onClick={() => setKey(crypto.randomUUID())}>New event</button></p>
+    <label>Automatic CRM delivery <select value={simulation} onChange={e => setSimulation(e.target.value)}>
+      <option>success</option><option>timeout</option><option>failure</option>
+    </select></label>
     {samples.map(([company, title, claimed_employees, evidence_employees]) =>
       <button key={company} className="cta" onClick={() => run('leads/webhook', {
         company, title, claimed_employees, evidence_employees, email: 'ops@fiction.example',
-      })}>{company}</button>)}
-    {rows.map(row => <RecordCard key={row.id} row={row} />)}
+      }, key, simulation)}>{company}</button>)}
+    {rows.map(row => <RecordCard key={row.id} row={row}>
+      {['failure','timeout'].includes(row.delivery) &&
+        <button onClick={() => run(`leads/${row.id}/retry`, {})}>Retry as FDE</button>}
+    </RecordCard>)}
   </section>
 }
