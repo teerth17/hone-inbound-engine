@@ -1,26 +1,25 @@
 import { RecordCard } from './LiveLeadScreen'
+import { Heading } from './UI'
 import type { Inbox, RecordRow, Run } from '../types'
 
-export default function InboxScreen({ inbox: i, rows, run }: { inbox: Inbox, rows: RecordRow[], run: Run }) {
-  return (
-    <section>
-      <h2>Refining inbox</h2>
-      {rows.filter(r => ['approval','escalated'].includes(r.state)).map(row =>
-        <RecordCard key={row.id} row={row}>
-          {['approve','reject','escalate'].filter(a =>
-            !(row.contradiction && a === 'approve') && !(row.state === 'escalated' && a === 'escalate')
-          ).map(a => <button key={a} onClick={() => run(`leads/${row.id}/${a}`, {})}>{a}</button>)}
-        </RecordCard>)}
-      <h3>Historical examples</h3>
-      <p>{i.simulated_decisions} simulated decisions · {i.accepted} accepted · {i.corrected.length} corrected by the AE before go-live.</p>
-      {i.corrected.map((c) => (
-        <div className="card wide" key={c.lead}>
-          <b>{c.lead}</b>
-          <p>Engine: {c.engine} → Human: {c.human}</p>
-          <p className="learned">Learned: {c.learned}</p>
-        </div>
-      ))}
-      <p className="note">Reviews preserve original evidence. Scoring rules stay fixed.</p>
-    </section>
-  )
+export default function InboxScreen({ inbox, rows, run }: { inbox: Inbox, rows: RecordRow[], run: Run }) {
+  return <>
+    <p className="intro">AE review required. Decisions preserve the original evidence and score.</p>
+    <Heading title="Review queue"><span className="caption">{rows.length} open</span></Heading>
+    {!rows.length && <div className="empty">No pending reviews. New borderline and escalated leads appear here.</div>}
+    {rows.map(row => <RecordCard key={row.id} row={row}>
+      <div className="controls actions">
+        {row.contradiction ? <strong className="warning">Contradiction · Approval blocked</strong> :
+          <button className="primary" onClick={() => run(`leads/${row.id}/approve`, {})}>Approve</button>}
+        {row.state === 'approval' && <button onClick={() => run(`leads/${row.id}/escalate`, {})}>Escalate</button>}
+        <button className="reject" onClick={() => run(`leads/${row.id}/reject`, {})}>Reject</button>
+      </div>
+    </RecordCard>)}
+    <Heading title="Historical corrections"><span className="tag">Seeded demo</span></Heading>
+    <p>{inbox.simulated_decisions} simulated decisions · {inbox.accepted} accepted · {inbox.corrected.length} corrected</p>
+    <div className="duo">{inbox.corrected.map(c => <article className="panel" key={c.lead}>
+      <h3>{c.lead}</h3><p>Engine · {c.engine}<br/>AE · {c.human}</p><strong>{c.learned}</strong>
+    </article>)}</div>
+    <p className="note">Historical examples illustrate feedback. Scoring rules stay fixed.</p>
+  </>
 }
