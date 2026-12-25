@@ -56,3 +56,26 @@ def test_seed_round_trip_loads_50_leads():
     assert len(leads) == 50
     assert any(l.company == "TinyCo" for l in leads)
     assert len(recent_events(conn)) >= 4
+
+
+def test_legacy_migration_preserves_history_without_seeding():
+    conn = connect(":memory:")
+    conn.execute("CREATE TABLE leads(id INTEGER PRIMARY KEY,company,title,claimed,evidence,email,kind,industry)")
+    conn.execute("INSERT INTO leads VALUES (7,'Existing','VP',500,480,'a@b.example','qualified','Tech')")
+    init_audit(conn)
+    log_event(conn, "old", "keep")
+    conn.commit()
+    seed(conn)
+    seed(conn)
+    assert len(load_leads(conn)) == 1
+    assert conn.execute("SELECT origin FROM decisions WHERE lead_id=7").fetchone()[0] == "legacy"
+    assert [e["event"] for e in recent_events(conn)] == ["lead.routed", "old"]
+
+
+def test_replay_blocks_contradiction_even_when_label_is_wrong():
+    from dataclasses import replace
+    from app.models import LeadKind
+    trap = next(l for l in SEED_LEADS if l.company == "TinyCo")
+    result = replay_change([replace(trap, kind=LeadKind.BORDERLINE)])
+    assert result["decision"] == "PROMOTION BLOCKED"
+    assert result["regresses"] == 1 and result["fixes"] == 0

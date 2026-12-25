@@ -1,21 +1,29 @@
 import type { Outcome } from '../types'
+import { Heading, Icon } from './UI'
 
 export default function OutcomeScreen({ outcome: o }: { outcome: Outcome }) {
-  return (
-    <section>
-      <h2>Outcome, not a task</h2>
-      <p className="big">{o.outcome}</p>
-      <div className="grid">
-        <div className="card"><b>{o.qualified}</b><span>qualified of {o.total_leads} fictional leads</span></div>
-        <div className="card"><b>{o.traps_escalated}</b><span>traps escalated to a human</span></div>
-        <div className="card"><b>0%</b><span>false-qualified auto-routed</span></div>
-        <div className="card"><b>8/10</b><span>first-pass acceptance</span></div>
-      </div>
-      <p className="note">
-        {o.awaiting_approval} borderline leads wait in the approval inbox instead of being
-        guessed at. Metrics are fictional demo data, not a customer result — the point is
-        the Engine is judged on pipeline quality, not leads scored.
-      </p>
+  const m = o.runtime
+  return <>
+    <p className="intro">Goal · {o.outcome}</p>
+    <Heading title="Runtime activity"><span className="caption">{m.total_leads} submitted {m.total_leads === 1 ? 'lead' : 'leads'}</span></Heading>
+    <div className="metrics">
+      {['Qualified', 'Pending approval', 'Escalated at intake', 'CRM delivered'].map((title,i) =>
+        <div className="panel metric" key={title}>
+          <span className={'tile ' + ['routed','approval','escalated','delivered'][i]}><Icon n={[5,8,4,9][i]}/></span>
+          {title}<strong>{[m.qualified,m.awaiting_approval,m.traps_escalated,m.delivered][i]}</strong>
+        </div>)}
+    </div>
+    <div className="panel strip"><Icon n={5}/><strong>Auto-routed contradictions</strong><span>{m.false_qualified_rate}</span></div>
+    {!m.total_leads && <p>Submit a sample in Live lead to populate runtime activity.</p>}
+    <Heading title="Historical baseline"><span className="tag">Seeded demo</span></Heading>
+    <section className="panel">
+      <dl className="baseline">
+        {['Historical leads','Qualified','Pending approval','Escalated at intake'].map((label,i) =>
+          <div key={label}><dt>{label}</dt><dd>{[o.total_leads,o.qualified,o.awaiting_approval,o.traps_escalated][i]}</dd></div>)}
+      </dl>
+      <div className="strip"><strong>Auto-routed contradictions</strong><span>{o.false_qualified_rate}</span></div>
+      <div className="strip"><strong>First-pass acceptance</strong><span>{o.first_pass_acceptance}</span></div>
     </section>
-  )
+    <p className="note">Qualification and CRM delivery are tracked separately. The auto-routed share tracks how often contradictions bypass review. Actual sales outcomes are unknown.</p>
+  </>
 }

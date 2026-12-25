@@ -10,6 +10,7 @@ from __future__ import annotations
 # action -> actors allowed to perform it
 _POLICY: dict[str, set[str]] = {
     "read_lead_fields": {"engine", "ae", "fde"},
+    "retry_delivery": {"fde"},
     "write_score": {"engine"},
     "write_audit_log": {"engine", "fde"},
     "approve_lead": {"ae"},
@@ -36,15 +37,15 @@ def permission_matrix() -> list[dict]:
     rows = []
     descriptions = {
         "engine": (
-            "Read simulated lead fields, write score + audit log",
+            "Read demo data and submit scored webhooks",
             "Send email, export contacts, change CRM ownership",
         ),
         "ae": (
-            "Approve / deny borderline + escalated leads, send email",
+            "Review runtime leads, reject contradictions",
             "Change scoring rules directly, export contacts",
         ),
         "fde": (
-            "Propose scoring change (replay-gated), read audit log",
+            "Read history and retry failed CRM deliveries",
             "Promote a change without a replay pass, approve own changes",
         ),
     }

@@ -1,12 +1,17 @@
 /** API shapes for the Inbound Qualification Engine proof (all fictional). */
 
-export interface Outcome {
-  outcome: string
+export interface Metrics {
+  delivered: number
+
   total_leads: number
   qualified: number
   traps_escalated: number
   awaiting_approval: number
   false_qualified_rate: string
+}
+export interface Outcome extends Metrics {
+  outcome: string
+  runtime: Metrics
   first_pass_acceptance: string
   corrections_learned: number
 }
@@ -53,6 +58,7 @@ export interface PermissionRow {
 }
 
 export interface Permissions {
+  role: string
   model: string
   matrix: PermissionRow[]
   data_boundary: string
@@ -70,6 +76,8 @@ export interface Replay {
 }
 
 export interface EngineData {
+  leads: { leads: RecordRow[] }
+  audit: { events: { id:number, ts:string, event:string, detail:string }[] }
   outcome: Outcome
   bootstrap: Bootstrap
   inbox: Inbox
@@ -77,3 +85,11 @@ export interface EngineData {
   permissions: Permissions
   replay: Replay
 }
+
+export interface RecordRow extends LeadDecision {
+  id: number
+  origin: string
+  state: string
+  delivery: string
+}
+export type Run = (path?: string, body?: object, key?: string, simulation?: string) => void

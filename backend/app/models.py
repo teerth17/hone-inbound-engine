@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import Enum
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 
 
 class Decision(str, Enum):
@@ -49,12 +49,13 @@ class Lead:
 class LeadIn(BaseModel):
     """Webhook payload for a newly arrived (fictional) lead."""
 
+    model_config = ConfigDict(extra="forbid", strict=True, str_strip_whitespace=True, str_max_length=160)
     company: str = Field(min_length=1)
     title: str = Field(min_length=1)
-    claimed_employees: int = Field(ge=0)
-    evidence_employees: int = Field(ge=0)
-    email: str = Field(min_length=3)
-    industry: str = "SaaS"
+    claimed_employees: int = Field(ge=0, le=1000000000)
+    evidence_employees: int = Field(ge=0, le=1000000000)
+    email: str = Field(pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    industry: str = Field(default="SaaS", min_length=1)
 
     def to_lead(self) -> Lead:
         return Lead(
