@@ -1,95 +1,42 @@
-# Inbound Qualification Engine — FDE proof for Hone
+# Inbound Qualification Engine | Hone FDE proof
 
-A proof-of-work built for Hone's Member of Technical Staff, Forward Deployed
-Engineering role. Hone Engines own an outcome over weeks, not a task; this
-proof deploys that idea in inbound qualification.
+Can a sales team increase qualified pipeline while keeping false qualification below 5%? This local simulation tracks qualification, review and delivery separately. The dashboard measures contradictory claims that slipped through automatic routing. Actual conversion and false qualification require downstream labels and remain unknown.
 
-**Outcome:** increase qualified pipeline, keep false-qualified below 5%.
+## Quick start
 
-**All customer data is fictional (50 invented leads). All connectors are
-simulated and labeled. No Salesforce/Clay/Gong/VPC or enterprise
-security-review experience is claimed.**
+Use Python 3.12 and Docker Compose v2 from the repository root.
 
-## The seven screens
-
-1. **Outcome** — judged on pipeline quality: 18 qualified, 12 traps escalated,
-   9 borderline in the approval inbox, 0% false-qualified auto-routed.
-2. **Bootstrapping** — ingests the SOP + past leads, lists known unknowns
-   instead of guessing.
-3. **Refining inbox** — 10 simulated decisions, the AE corrects 2, the
-   preference is learned before go-live.
-4. **Live lead webhook** — evidence checked before routing; citations travel
-   with the decision.
-5. **Trap lead** — TinyCo claims 500 staff, evidence shows 12. Valid form,
-   wrong conclusion: escalated to a human, never auto-routed. This is the
-   EvidenceTrace failure mode in Hone's domain.
-6. **Permissions & audit** — least-privilege matrix (the Engine cannot send
-   email or export contacts), data-boundary note, every decision logged.
-7. **Replay gate** — proposed scoring v2 (trust claimed size) replayed on the
-   50 past leads: fixes 3, regresses 11 → **PROMOTION BLOCKED**.
-
-## Architecture
-
-```
-frontend/  React + TypeScript (Vite)
-  src/App.tsx                 shell + screen navigation (?s=0..6 deep links)
-  src/api.ts                  API client + labeled offline fallback data
-  src/types.ts                API shapes
-  src/components/             one component per screen + EvidenceList
-backend/   FastAPI + SQLite
-  main.py                     entry point (uvicorn main:app)
-  app/main.py                 API routes
-  app/models.py               Lead, Decision, Citation, ScoreBreakdown
-  app/seed_data.py            50 fictional leads + bootstrap/inbox context
-  app/scoring.py              score evidence, never the claim; contradiction cap
-  app/evidence.py             citations + contradiction detection
-  app/replay.py               replay gate for scoring changes
-  app/permissions.py          least-privilege policy (can(actor, action))
-  app/audit.py                audit log (every decision, with evidence)
-  app/db.py                   SQLite seeding / loading
-  tests/                      29 tests: scoring, replay, permissions, audit, API
-docs/      video script, founder DM draft, packet summary, GitHub push steps
-screenshots/  the seven screens
+```sh
+python demo_tokens.py
+docker compose up --build -d --wait
 ```
 
-### Scoring rules an FDE would defend
+Generate tokens once. Open [the dashboard](http://127.0.0.1:8080), paste the value of ENGINE_TOKEN from the ignored .env file and click **Connect / Refresh**. Use fictional data only. The three local tokens represent roles and offer no enterprise identity assurance.
 
-- **Score the evidence, never the claim.** Claimed company size earns 0 points.
-- **Contradiction caps the score at 22** and forces escalation, no matter how
-  impressive the form looks (evidence < 20% of a claim of 100+ staff).
-- **Borderline goes to a human inbox** (score 35–59), not to a coin flip.
-- **Every decision carries citations** — source, claim, and whether it
-  actually supports the conclusion.
-- **Scoring changes are replay-gated**: any regression on past leads blocks
-  promotion. Nobody can promote directly; the policy enforces it.
+[Five-minute walkthrough](docs/FDE_DEMO.md) | [Deployment and recovery](docs/DEPLOYMENT.md) | [Architecture](docs/ARCHITECTURE.md)
 
-## Run it
+## What runs
 
-Backend:
-```bash
+- **Outcome** separates 50 historical examples from accepted runtime webhooks. Qualification and simulated CRM delivery can differ.
+- **Bootstrapping** describes a fictional SOP and open questions. The examples are static.
+- **Refining inbox** lets an AE approve, reject or escalate. Contradictions require escalation and can only be rejected. Historical corrections illustrate feedback. Reviews do not retrain scoring.
+- **Live lead** submits validated samples, displays saved citations and supports FDE retries after simulated timeout or failure.
+- **Trap lead** explains the fixed TinyCo example. Submit TinyCo under Live lead to create an actual review.
+- **Permissions & audit** shows role boundaries and the latest 100 events.
+- **Replay gate** compares scoring rules on a fixed cohort and flags regressions. There is no deployment automation for rules.
+
+React and TypeScript use a same-origin FastAPI API. SQLite stores lead history and simulated CRM receipts. No external enrichment, CRM, email or LLM calls occur at runtime. Earlier screenshots and application materials describe the original prototype.
+
+## Checks
+
+```sh
 cd backend
-python3 -m venv ../.venv
-../.venv/bin/pip install -r requirements.txt
-../.venv/bin/uvicorn main:app --port 8000
+python -m pip install -r requirements.txt
+python -m pytest -q
+cd ../frontend
+npm ci
+npx tsc --noEmit
+npm run build
 ```
 
-Frontend (proxies `/api` to :8000):
-```bash
-cd frontend
-npm install
-npm run dev        # http://127.0.0.1:5173  (deep-link screens with ?s=0..6)
-```
-
-Tests:
-```bash
-cd backend && ../.venv/bin/python -m pytest -q   # 29 passed
-```
-
-API: `GET /api/health|outcome|bootstrap|inbox|leads|trap|permissions|audit|replay`,
-`POST /api/leads/webhook`.
-
-## Honest scope
-
-Fictional customer, simulated connectors, deterministic scoring (no LLM call
-in the loop — the judgment being proven is deployment design: bootstrapping,
-human correction, evidence, permissions, replay). Built with AI assistance.
+CI runs these checks on pushes and pull requests. Tests use temporary or in-memory databases.
