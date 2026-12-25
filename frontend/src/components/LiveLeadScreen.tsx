@@ -11,7 +11,7 @@ const samples = [
 export function RecordCard({ row, children }: { row: RecordRow, children?: React.ReactNode }) {
   return <div className={'card wide ' + (row.contradiction ? 'bad' : '')}>
     <b>#{row.id} {row.company} | Score {row.score} | {row.state} | CRM {row.delivery}</b>
-    <p>Initial decision ({row.decision}) ? {row.reason}</p>
+    <p>Initial decision ({row.decision}) | {row.reason}</p>
     <EvidenceList evidence={row.evidence} />
     {children}
   </div>
@@ -22,7 +22,7 @@ export default function LiveLeadScreen({ rows, run }: { rows: RecordRow[], run: 
   const [simulation, setSimulation] = useState('success')
   return <section>
     <h2>Live lead webhook</h2>
-    <p>Submit a fictional form with simulated enrichment. Review saved results below.</p>
+    <p>Submit a fictional form with simulated enrichment. Use New event before changing samples. Repeat a sample with the same event to test deduplication.</p>
     <p>Engine event {key} <button onClick={() => setKey(crypto.randomUUID())}>New event</button></p>
     <label>Automatic CRM delivery <select value={simulation} onChange={e => setSimulation(e.target.value)}>
       <option>success</option><option>timeout</option><option>failure</option>

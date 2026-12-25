@@ -5,9 +5,11 @@ on an outcome (qualified pipeline, false-qualified < 5%), not on tasks.
 """
 from __future__ import annotations
 
+import os
 from contextlib import asynccontextmanager, closing
 from typing import Literal
 
+from fastapi.staticfiles import StaticFiles
 from fastapi import Request, Header, FastAPI, Depends, HTTPException
 from .security import protect, authorize, tokens
 from .audit import log_event, recent_events
@@ -153,7 +155,7 @@ def permissions(request: Request) -> dict:
         "model": "Least-privilege, simulated deployment scene — no VPC/enterprise security-review experience claimed.",
         "matrix": permission_matrix(),
         "data_boundary": DATA_BOUNDARY,
-        "audit": "Every decision, correction, and escalation is logged with evidence.",
+        "audit": "Runtime decisions and reviews reference saved evidence.",
     }
 
 
@@ -165,3 +167,7 @@ def audit(db=Depends(database)) -> dict:
 @app.get("/api/replay")
 def replay() -> dict:
     return replay_change(SEED_LEADS)
+
+
+if os.getenv("STATIC_DIR"):
+    app.mount("/", StaticFiles(directory=os.environ["STATIC_DIR"], html=True))

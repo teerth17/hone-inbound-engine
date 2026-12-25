@@ -10,10 +10,10 @@ export default function OutcomeScreen({ outcome: o }: { outcome: Outcome }) {
         <div className="grid">
           <div className="card"><b>{m.qualified} / {m.total_leads}</b><span>qualified</span></div>
           <div className="card"><b>{m.traps_escalated}</b><span>contradictions escalated at intake</span></div>
-          <div className="card"><b>{m.awaiting_approval}</b><span>borderline at current state</span></div>
+          <div className="card"><b>{m.awaiting_approval}</b><span>awaiting approval</span></div>
           <div className="card"><b>{idx ? '8/10' : m.delivered}</b><span>{idx ? 'simulated first-pass acceptance' : 'CRM deliveries'}</span></div>
         </div>
-        <p>Auto-routed contradictions ? {m.false_qualified_rate}</p>
+        <p>Auto-routed contradictions | {m.false_qualified_rate}</p>
       </div>)}
       <p className="note">Fictional data. True sales outcomes are unknown.</p>
     </section>

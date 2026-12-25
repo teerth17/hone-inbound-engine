@@ -20,7 +20,7 @@ export default function InboxScreen({ inbox: i, rows, run }: { inbox: Inbox, row
           <p className="learned">Learned: {c.learned}</p>
         </div>
       ))}
-      <p className="note">Autonomy is dialed up only after corrections stop — preference is learned, not prompted once.</p>
+      <p className="note">Reviews preserve original evidence. Scoring rules stay fixed.</p>
     </section>
   )
 }

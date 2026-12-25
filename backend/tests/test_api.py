@@ -96,3 +96,113 @@ def test_concurrent_webhooks_do_not_500():
     with concurrent.futures.ThreadPoolExecutor(10) as pool:
         codes = list(pool.map(post, range(20)))
     assert codes == [200] * 20
+
+
+FORM = dict(company="Fixture", title="VP Operations", claimed_employees=500,
+            evidence_employees=480, email="private@fixture.example")
+
+
+def submit(key="one", simulation="success", role="engine", **changes):
+    return client.post("/api/leads/webhook", json={**FORM, **changes},
+                       headers={**auth[role], "Idempotency-Key": key, "Simulation": simulation})
+
+
+def act(pk, action, role="ae"):
+    return client.post(f"/api/leads/{pk}/{action}", headers=auth[role])
+
+
+@pytest.mark.parametrize("changes", [
+    {"company": " "}, {"email": "invalid"}, {"title": ""}, {"extra": True},
+    {"claimed_employees": -1}, {"evidence_employees": "480"},
+])
+def test_invalid(changes):
+    assert submit(**changes).status_code == 422
+    assert client.get("/api/health").json()["leads"] == 50
+
+
+def test_boundaries():
+    assert client.get("/api/audit", headers={"Authorization": ""}).status_code == 401
+    assert client.get("/api/health", headers={"Authorization": ""}).is_success
+    assert submit(role="ae").status_code == submit(role="fde").status_code == 403
+    assert act(1, "approve").status_code == 404
+    assert act(999, "reject").status_code == 404
+    assert client.post("/api/leads/webhook", json=FORM, headers={"Idempotency-Key": ""}).status_code == 422
+    assert "access-control-allow-origin" not in client.get(
+        "/api/leads", headers={"Origin": "https://outside.example"}).headers
+
+
+@pytest.mark.parametrize("action", ["approve", "reject"])
+def test_review(action):
+    row = submit(title="Ops Manager", claimed_employees=150, evidence_employees=140).json()
+    pk = row["id"]
+    assert row["state"] == "approval"
+    for role in ("engine", "fde"):
+        assert act(pk, action, role).status_code == 403
+    assert act(pk, "escalate").json()["state"] == "escalated"
+    assert act(pk, "escalate").status_code == 409
+    result = act(pk, action).json()
+    assert result["state"] == ("routed" if action == "approve" else "rejected")
+    assert result["delivery"] == ("delivered" if action == "approve" else "none")
+    assert result["decision"] == "approval" and result["evidence"] == row["evidence"]
+    assert act(pk, action).status_code == 409
+
+
+def test_contradiction_and_replay():
+    before = client.get("/api/replay").json()
+    pk = submit(evidence_employees=12).json()["id"]
+    assert act(pk, "approve").status_code == 409
+    assert act(pk, "retry", "fde").status_code == 409
+    assert act(pk, "reject").json()["state"] == "rejected"
+    assert client.get("/api/replay").json() == before
+    events = client.get("/api/audit").json()
+    client.get("/api/trap")
+    assert events == client.get("/api/audit").json()
+
+
+@pytest.mark.parametrize("mode", ["timeout", "failure"])
+def test_recovery(mode):
+    from app.db import connect, seed
+    from contextlib import closing
+    row = submit(simulation=mode).json()
+    pk = row["id"]
+    assert row["delivery"] == mode
+    with closing(connect()) as db:
+        seed(db)
+        assert db.execute("SELECT count(*) FROM crm").fetchone()[0] == 0
+    assert act(pk, "retry").status_code == 403
+    assert act(pk, "retry", "fde").json()["delivery"] == "delivered"
+    assert act(pk, "retry", "fde").status_code == 409
+    assert submit(simulation=mode).json()["delivery"] == "delivered"
+    assert submit(company="Other").status_code == 409
+    metrics = client.get("/api/outcome").json()
+    assert metrics["total_leads"] == 50
+    assert metrics["runtime"]["delivered"] == metrics["runtime"]["total_leads"] == 1
+
+
+def test_concurrent_duplicates():
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(6) as pool:
+        ids = list(pool.map(lambda _: submit().json()["id"], range(12)))
+    assert len(set(ids)) == 1
+    events = client.get("/api/audit").json()["events"]
+    assert sum(e["event"] == "crm.delivered" for e in events) == 1
+
+
+def test_safe_logs(caplog):
+    response = submit()
+    cid = response.headers["x-correlation-id"]
+    assert cid in caplog.text and cid in client.get("/api/audit").text
+    for value in (FORM["email"], FORM["company"], auth["engine"]["Authorization"]):
+        assert value not in caplog.text
+
+
+def test_atomic_rollback():
+    from app.db import connect
+    from contextlib import closing
+    import sqlite3
+    with closing(connect()) as db:
+        db.execute("CREATE TRIGGER fail BEFORE INSERT ON crm BEGIN SELECT RAISE(ABORT,'fail'); END")
+    with pytest.raises(sqlite3.IntegrityError):
+        submit()
+    assert client.get("/api/health").json()["leads"] == 50
+    assert "Fixture" not in client.get("/api/audit").text

@@ -1,0 +1,15 @@
+**
+!backend/
+!backend/app/
+!backend/app/*.py
+!backend/requirements.txt
+!frontend/
+!frontend/package*.json
+!frontend/index.html
+!frontend/*.ts
+!frontend/src/
+!frontend/src/**
+**/node_modules
+**/*.db*
+**/__pycache__
+**/.env*

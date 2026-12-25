@@ -1,18 +1,16 @@
 """SQLite storage: fictional leads + audit log, seeded on startup."""
 from __future__ import annotations
 
+import json
 import os
 import sqlite3
 
 from .audit import init_audit, log_event
 from .models import Lead, LeadKind
+from .scoring import score_lead
 from .seed_data import SEED_LEADS
 
 DB_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "engine.db")
-
-
-import json
-from .scoring import score_lead
 
 
 def connect(path=None):

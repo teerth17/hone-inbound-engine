@@ -79,3 +79,8 @@ def test_citations_travel_with_decision():
     result = score_lead(lead(claimed=500, evidence=12))
     assert len(result.citations) == 3
     assert any(not c.supports_conclusion for c in result.citations)
+
+
+def test_contradiction_boundary():
+    assert is_contradiction(lead(claimed=100, evidence=19))
+    assert not is_contradiction(lead(claimed=100, evidence=20))

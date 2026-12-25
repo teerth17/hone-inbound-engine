@@ -1,0 +1,18 @@
+services:
+  engine:
+    build: .
+    ports:
+      - "127.0.0.1:${DEMO_PORT:-8080}:8000"
+    environment:
+      ENGINE_TOKEN: ${ENGINE_TOKEN:?generate demo tokens}
+      AE_TOKEN: ${AE_TOKEN:?generate demo tokens}
+      FDE_TOKEN: ${FDE_TOKEN:?generate demo tokens}
+    volumes:
+      - records:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 10
+volumes:
+  records:

@@ -60,7 +60,7 @@ export default function App() {
           </button>
         ))}
       </nav>
-      <main>{data && <fieldset disabled={busy}>
+      <main>{!data && <p>Connect using a local demo token from .env. Engine submits leads, AE reviews them and FDE retries failed deliveries.</p>}{data && <fieldset disabled={busy}>
         {screen === 0 && <OutcomeScreen outcome={data.outcome} />}
         {screen === 1 && <BootstrapScreen bootstrap={data.bootstrap} />}
         {screen === 2 && <InboxScreen rows={rows} run={run} inbox={data.inbox} />}
