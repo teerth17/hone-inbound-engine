@@ -21,7 +21,7 @@ def log_event(conn: sqlite3.Connection, event: str, detail: str) -> None:
         "INSERT INTO audit(ts, event, detail) VALUES (?, ?, ?)",
         (datetime.now(timezone.utc).isoformat(timespec="seconds"), event, detail),
     )
-    conn.commit()
+
 
 
 def recent_events(conn: sqlite3.Connection, limit: int = 12) -> list[dict]:

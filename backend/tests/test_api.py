@@ -3,7 +3,15 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 
-client = TestClient(app)
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def isolated(tmp_path, monkeypatch):
+    global client
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "test.db"))
+    with TestClient(app) as client:
+        yield
 
 
 def test_health_reports_50_leads():

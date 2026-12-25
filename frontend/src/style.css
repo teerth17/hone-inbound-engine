@@ -8,3 +8,5 @@ h2{margin-top:0;font-size:24px}.big{font-size:20px;font-weight:650}.grid{display
 .card.wide{margin:14px 0}.card.wide b{font-size:18px}.good{border-color:#9fd3ae;background:#f2fbf4}.bad{border-color:#f0b4b4;background:#fff5f5}
 .note{color:#5b6472}.learned{color:#17663a;font-weight:600}.cta{background:#14181f;color:#fff;border:0;padding:12px 18px;border-radius:10px;cursor:pointer;font-size:15px}
 table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:11px;border-bottom:1px solid #e2e6ec;vertical-align:top}footer{color:#8a93a1;font-size:13px;margin-top:16px}
+
+fieldset { border:0; padding:0; margin:0; min-width:0 } button,select,input { margin:4px; padding:8px } [role=alert] { color:#df6055 }

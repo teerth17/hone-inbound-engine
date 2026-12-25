@@ -49,7 +49,7 @@ def score_lead(lead: Lead) -> ScoreBreakdown:
         )
     elif total >= ROUTE_THRESHOLD:
         decision = Decision.ROUTED
-        reason = "Evidence supports the claim; routed to a rep with citations attached."
+        reason = "Evidence supports the claim; eligible for routing with citations attached."
     elif total >= APPROVAL_THRESHOLD:
         decision = Decision.APPROVAL
         reason = "Borderline on evidence — human approval requested in the inbox."

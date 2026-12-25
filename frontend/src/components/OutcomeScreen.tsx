@@ -5,17 +5,17 @@ export default function OutcomeScreen({ outcome: o }: { outcome: Outcome }) {
     <section>
       <h2>Outcome, not a task</h2>
       <p className="big">{o.outcome}</p>
-      <div className="grid">
-        <div className="card"><b>{o.qualified}</b><span>qualified of {o.total_leads} fictional leads</span></div>
-        <div className="card"><b>{o.traps_escalated}</b><span>traps escalated to a human</span></div>
-        <div className="card"><b>0%</b><span>false-qualified auto-routed</span></div>
-        <div className="card"><b>8/10</b><span>first-pass acceptance</span></div>
-      </div>
-      <p className="note">
-        {o.awaiting_approval} borderline leads wait in the approval inbox instead of being
-        guessed at. Metrics are fictional demo data, not a customer result — the point is
-        the Engine is judged on pipeline quality, not leads scored.
-      </p>
+      {[o.runtime, o].map((m, idx) => <div key={idx}>
+        <h3>{idx ? 'Seeded history' : 'Runtime simulation'}</h3>
+        <div className="grid">
+          <div className="card"><b>{m.qualified} / {m.total_leads}</b><span>qualified</span></div>
+          <div className="card"><b>{m.traps_escalated}</b><span>contradictions escalated at intake</span></div>
+          <div className="card"><b>{m.awaiting_approval}</b><span>borderline at current state</span></div>
+          <div className="card"><b>{idx ? '8/10' : m.delivered}</b><span>{idx ? 'simulated first-pass acceptance' : 'CRM deliveries'}</span></div>
+        </div>
+        <p>Auto-routed contradictions ? {m.false_qualified_rate}</p>
+      </div>)}
+      <p className="note">Fictional data. True sales outcomes are unknown.</p>
     </section>
   )
 }
